@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <div class="topbar-title">Settings</div>
+    <div class="topbar-sub">Configure WhatsApp Business API</div>
+  </div>
+</div>
+<div class="content">
+  <div style="max-width:600px">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:20px">📱 WhatsApp Business API</div>
+      <div class="form-group">
+        <label class="form-label">Access Token</label>
+        <input type="password" id="tokenInput" class="form-control font-mono"
+          placeholder="EAAxxxxxx..." value="{{ settings.whatsapp_token if settings else '' }}">
+        <div class="text-xs text-muted" style="margin-top:4px">From Meta Developer Console → WhatsApp → API Setup</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone Number ID</label>
+        <input type="text" id="phoneIdInput" class="form-control font-mono"
+          placeholder="123456789012345" value="{{ settings.phone_number_id if settings else '' }}">
+        <div class="text-xs text-muted" style="margin-top:4px">From Meta Developer Console → WhatsApp → API Setup → Phone Number ID</div>
+      </div>
+      <button class="btn btn-primary" onclick="saveSettings()">💾 Save Settings</button>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-title" style="margin-bottom:12px">📋 How to Get API Credentials</div>
+      <div style="font-size:13px;color:var(--text2);display:flex;flex-direction:column;gap:10px">
+        <div><strong style="color:var(--text)">Step 1:</strong> Go to <a href="https://developers.facebook.com" target="_blank" style="color:var(--accent)">developers.facebook.com</a></div>
+        <div><strong style="color:var(--text)">Step 2:</strong> Create an App → Business → WhatsApp</div>
+        <div><strong style="color:var(--text)">Step 3:</strong> Go to WhatsApp → API Setup</div>
+        <div><strong style="color:var(--text)">Step 4:</strong> Copy Phone Number ID and generate Access Token</div>
+        <div><strong style="color:var(--text)">Step 5:</strong> Paste both values above and save</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px;border-color:var(--yellow)">
+      <div class="card-title" style="color:var(--yellow);margin-bottom:8px">⚠️ Test Mode Note</div>
+      <div class="text-sm text-muted">
+        Without API credentials, messages are logged as "Failed" but the system fully works for testing.
+        You can upload Excel, manage students, create templates, and see reports — only actual WhatsApp delivery needs credentials.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function saveSettings() {
+  fetch('/settings',{
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      token: document.getElementById('tokenInput').value,
+      phone_id: document.getElementById('phoneIdInput').value
+    })
+  }).then(r=>r.json()).then(d=>{ if(d.success) toast('Settings saved'); else toast('Save failed','error'); });
+}
+</script>
+{% endblock %}

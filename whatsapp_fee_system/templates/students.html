@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <div class="topbar-title">Students</div>
+    <div class="topbar-sub">{{ students.total }} total records</div>
+  </div>
+  <div class="topbar-right">
+    <a href="/upload" class="btn btn-primary">⬆ Import Excel</a>
+  </div>
+</div>
+<div class="content">
+  <!-- FILTERS -->
+  <form method="GET" class="search-row">
+    <div class="search-input-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" name="search" value="{{ search }}" placeholder="Search name, ID, mobile..." class="form-control">
+    </div>
+    <select name="class" class="form-control" style="width:140px">
+      <option value="">All Classes</option>
+      {% for c in classes %}<option value="{{ c[0] }}" {% if filter_class == c[0] %}selected{% endif %}>{{ c[0] }}</option>{% endfor %}
+    </select>
+    <select name="course" class="form-control" style="width:140px">
+      <option value="">All Courses</option>
+      {% for c in courses %}<option value="{{ c[0] }}" {% if filter_course == c[0] %}selected{% endif %}>{{ c[0] }}</option>{% endfor %}
+    </select>
+    <select name="status" class="form-control" style="width:130px">
+      <option value="">All Status</option>
+      <option value="Paid" {% if filter_status == 'Paid' %}selected{% endif %}>✅ Paid</option>
+      <option value="Pending" {% if filter_status == 'Pending' %}selected{% endif %}>⏳ Pending</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="/students" class="btn btn-secondary">Reset</a>
+  </form>
+
+  <!-- TABLE -->
+  <div class="card">
+    {% if students.items %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>ID</th><th>Name</th><th>Mobile</th><th>Class</th>
+          <th>Course</th><th>Batch</th><th>Fee Status</th><th>Due Amount</th><th>Actions</th>
+        </tr></thead>
+        <tbody>
+        {% for s in students.items %}
+        <tr>
+          <td class="font-mono text-sm">{{ s.student_id }}</td>
+          <td><strong>{{ s.student_name }}</strong></td>
+          <td class="font-mono text-sm">{{ s.mobile }}</td>
+          <td>{{ s.class_name }}</td>
+          <td>{{ s.course }}</td>
+          <td><span class="badge badge-blue">{{ s.batch }}</span></td>
+          <td>
+            {% if s.fee_status == 'Paid' %}
+              <span class="badge badge-green">✓ Paid</span>
+            {% else %}
+              <span class="badge badge-yellow">⏳ Pending</span>
+            {% endif %}
+          </td>
+          <td class="font-mono">{% if s.due_amount > 0 %}Rs {{ '{:,.0f}'.format(s.due_amount) }}{% else %}—{% endif %}</td>
+          <td>
+            <div class="flex gap-2">
+              <button class="btn btn-secondary btn-sm btn-icon" onclick="editStudent({{ s.id }})" title="Edit">✏️</button>
+              <button class="btn btn-danger btn-sm btn-icon" onclick="deleteStudent({{ s.id }}, '{{ s.student_name }}')" title="Delete">🗑</button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <!-- PAGINATION -->
+    {% if students.pages > 1 %}
+    <div class="pagination">
+      {% if students.has_prev %}<a href="?page={{ students.prev_num }}&search={{ search }}&class={{ filter_class }}&course={{ filter_course }}&status={{ filter_status }}" class="page-btn">‹</a>{% endif %}
+      {% for p in students.iter_pages(left_edge=1,right_edge=1,left_current=2,right_current=2) %}
+        {% if p %}
+          <a href="?page={{ p }}&search={{ search }}&class={{ filter_class }}&course={{ filter_course }}&status={{ filter_status }}" class="page-btn {% if p == students.page %}active{% endif %}">{{ p }}</a>
+        {% else %}
+          <span class="page-btn">…</span>
+        {% endif %}
+      {% endfor %}
+      {% if students.has_next %}<a href="?page={{ students.next_num }}&search={{ search }}&class={{ filter_class }}&course={{ filter_course }}&status={{ filter_status }}" class="page-btn">›</a>{% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty">
+      <div class="empty-icon">👥</div>
+      <div class="empty-text">No students found. <a href="/upload" style="color:var(--accent)">Upload Excel</a> to import records.</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">✏️ Edit Student</div>
+      <button class="modal-close" onclick="closeModal('editModal')">×</button>
+    </div>
+    <input type="hidden" id="editId">
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Student Name</label><input type="text" id="editName" class="form-control"></div>
+      <div class="form-group"><label class="form-label">Mobile</label><input type="text" id="editMobile" class="form-control"></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Class</label><input type="text" id="editClass" class="form-control"></div>
+      <div class="form-group"><label class="form-label">Course</label><input type="text" id="editCourse" class="form-control"></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label">Batch</label><input type="text" id="editBatch" class="form-control"></div>
+      <div class="form-group"><label class="form-label">Fee Status</label>
+        <select id="editStatus" class="form-control"><option>Paid</option><option>Pending</option></select>
+      </div>
+    </div>
+    <div class="form-group"><label class="form-label">Due Amount (Rs)</label><input type="number" id="editAmount" class="form-control"></div>
+    <div class="flex gap-2" style="justify-content:flex-end;margin-top:8px">
+      <button class="btn btn-secondary" onclick="closeModal('editModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function editStudent(id) {
+  fetch(`/students/edit/${id}`)
+    .then(r => r.json()).then(d => {
+      document.getElementById('editId').value     = d.id;
+      document.getElementById('editName').value   = d.student_name;
+      document.getElementById('editMobile').value = d.mobile;
+      document.getElementById('editClass').value  = d.class_name;
+      document.getElementById('editCourse').value = d.course;
+      document.getElementById('editBatch').value  = d.batch;
+      document.getElementById('editStatus').value = d.fee_status;
+      document.getElementById('editAmount').value = d.due_amount;
+      openModal('editModal');
+    });
+}
+function saveEdit() {
+  const id = document.getElementById('editId').value;
+  fetch(`/students/edit/${id}`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      student_name: document.getElementById('editName').value,
+      mobile: document.getElementById('editMobile').value,
+      class_name: document.getElementById('editClass').value,
+      course: document.getElementById('editCourse').value,
+      batch: document.getElementById('editBatch').value,
+      fee_status: document.getElementById('editStatus').value,
+      due_amount: document.getElementById('editAmount').value,
+    })
+  }).then(r=>r.json()).then(d=>{ if(d.success){toast('Student updated');closeModal('editModal');setTimeout(()=>location.reload(),800);}else toast(d.message,'error'); });
+}
+function deleteStudent(id, name) {
+  if(!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+  fetch(`/students/delete/${id}`,{method:'DELETE'})
+    .then(r=>r.json()).then(d=>{ if(d.success){toast('Student deleted');setTimeout(()=>location.reload(),800);}else toast(d.message,'error'); });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <div class="topbar-title">Dashboard</div>
+    <div class="topbar-sub">System overview & recent activity</div>
+  </div>
+  <div class="topbar-right">
+    <a href="/upload" class="btn btn-primary">⬆ Upload Excel</a>
+  </div>
+</div>
+
+<div class="content">
+  <!-- STATS -->
+  <div class="stats-grid">
+    <div class="stat-card green">
+      <div class="stat-label">Total Students</div>
+      <div class="stat-value">{{ stats.total_students }}</div>
+      <div class="stat-icon">👥</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">Pending Fee Students</div>
+      <div class="stat-value">{{ stats.pending_students }}</div>
+      <div class="stat-icon">⏳</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Total Pending Amount</div>
+      <div class="stat-value" style="font-size:20px">Rs {{ stats.total_pending_amount }}</div>
+      <div class="stat-icon">💰</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Messages Today</div>
+      <div class="stat-value">{{ stats.messages_today }}</div>
+      <div class="stat-icon">📨</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Paid Students</div>
+      <div class="stat-value">{{ stats.paid_students }}</div>
+      <div class="stat-icon">✅</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Failed Messages Today</div>
+      <div class="stat-value">{{ stats.failed_today }}</div>
+      <div class="stat-icon">❌</div>
+    </div>
+  </div>
+
+  <!-- QUICK ACTIONS -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="card-header"><div class="card-title">Quick Actions</div></div>
+    <div class="flex gap-2" style="flex-wrap:wrap">
+      <a href="/messaging" class="btn btn-primary">📨 Send Fee Reminders</a>
+      <a href="/upload" class="btn btn-secondary">📁 Upload New Excel</a>
+      <a href="/students?status=Pending" class="btn btn-secondary">⏳ View Defaulters</a>
+      <a href="/reports" class="btn btn-secondary">📈 View Reports</a>
+    </div>
+  </div>
+
+  <!-- RECENT MESSAGES -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Recent Messages</div>
+      <a href="/reports" class="btn btn-secondary btn-sm">View All</a>
+    </div>
+    {% if recent_messages %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Student</th><th>Mobile</th><th>Status</th><th>Sent At</th>
+        </tr></thead>
+        <tbody>
+        {% for m in recent_messages %}
+        <tr>
+          <td>{{ m.student.student_name if m.student else 'N/A' }}</td>
+          <td class="font-mono text-sm">{{ m.mobile }}</td>
+          <td>
+            {% if m.status == 'Sent' %}
+              <span class="badge badge-green">✓ Sent</span>
+            {% else %}
+              <span class="badge badge-red">✗ Failed</span>
+            {% endif %}
+          </td>
+          <td class="text-muted text-sm">{{ m.sent_at[:16] }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <div class="empty-icon">📭</div>
+      <div class="empty-text">No messages sent yet</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

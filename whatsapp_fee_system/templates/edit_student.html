@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Edit Student — FeeAlert Pro{% endblock %}
+{% block page_title %}Edit Student{% endblock %}
+
+{% block content %}
+<div style="max-width:600px">
+  <div class="flex-between" style="margin-bottom:20px">
+    <div class="page-title">Edit: {{ student.student_name }}</div>
+    <a href="/students" class="btn btn-secondary btn-sm"><i class="fas fa-arrow-left"></i> Back</a>
+  </div>
+
+  <div class="card">
+    <form method="POST">
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Student Name</label>
+          <input name="student_name" value="{{ student.student_name }}" required>
+        </div>
+        <div class="form-group">
+          <label>Mobile (923XXXXXXXXX)</label>
+          <input name="mobile" value="{{ student.mobile }}" required>
+        </div>
+        <div class="form-group">
+          <label>Class</label>
+          <input name="class" value="{{ student.class }}">
+        </div>
+        <div class="form-group">
+          <label>Course</label>
+          <input name="course" value="{{ student.course }}">
+        </div>
+        <div class="form-group">
+          <label>Batch</label>
+          <input name="batch" value="{{ student.batch }}">
+        </div>
+        <div class="form-group">
+          <label>Fee Status</label>
+          <select name="fee_status">
+            <option value="Paid" {% if student.fee_status == 'Paid' %}selected{% endif %}>Paid</option>
+            <option value="Pending" {% if student.fee_status == 'Pending' %}selected{% endif %}>Pending</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Due Amount (Rs)</label>
+        <input name="due_amount" type="number" step="0.01" value="{{ student.due_amount }}">
+      </div>
+      <div class="flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Changes</button>
+        <a href="/students" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

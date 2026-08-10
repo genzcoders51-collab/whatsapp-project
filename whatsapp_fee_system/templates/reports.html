@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <div class="topbar-title">Reports</div>
+    <div class="topbar-sub">Message history and analytics</div>
+  </div>
+  <div class="topbar-right">
+    <a href="/reports/export/excel" class="btn btn-secondary">📊 Export Excel</a>
+    <a href="/reports/export/pdf" class="btn btn-secondary">📄 Export PDF</a>
+  </div>
+</div>
+<div class="content">
+  <!-- STATS ROW -->
+  <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+    <div class="stat-card green">
+      <div class="stat-label">Total Sent</div>
+      <div class="stat-value">{{ total_sent }}</div>
+      <div class="stat-icon">✅</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Total Failed</div>
+      <div class="stat-value">{{ total_failed }}</div>
+      <div class="stat-icon">❌</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Total Messages</div>
+      <div class="stat-value">{{ total_sent + total_failed }}</div>
+      <div class="stat-icon">📨</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Message Log (Last 200)</div>
+    </div>
+    {% if messages %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>#</th><th>Student Name</th><th>Mobile</th><th>Message Preview</th><th>Status</th><th>Date & Time</th>
+        </tr></thead>
+        <tbody>
+        {% for m in messages %}
+        <tr>
+          <td class="text-muted font-mono text-xs">{{ m.id }}</td>
+          <td><strong>{{ m.student.student_name if m.student else 'N/A' }}</strong></td>
+          <td class="font-mono text-sm">{{ m.mobile }}</td>
+          <td class="text-sm text-muted" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ m.message_body[:80] }}{% if m.message_body|length > 80 %}…{% endif %}</td>
+          <td>
+            {% if m.status == 'Sent' %}
+              <span class="badge badge-green">✓ Sent</span>
+            {% else %}
+              <span class="badge badge-red">✗ Failed</span>
+            {% endif %}
+          </td>
+          <td class="text-sm text-muted">{{ m.sent_at[:16] }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <div class="empty-icon">📊</div>
+      <div class="empty-text">No messages sent yet. Go to <a href="/messaging" style="color:var(--accent)">WhatsApp Messaging</a> to send.</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

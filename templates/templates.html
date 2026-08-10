@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <div class="topbar-title">Message Templates</div>
+    <div class="topbar-sub">Manage WhatsApp message templates</div>
+  </div>
+  <button class="btn btn-primary" onclick="openModal('addModal')">+ New Template</button>
+</div>
+<div class="content">
+  <div style="margin-bottom:12px;background:var(--surface2);border-radius:8px;padding:12px;font-size:13px;color:var(--text2)">
+    <strong style="color:var(--accent)">Available Variables:</strong>
+    <span class="font-mono" style="margin-left:8px">{Student_Name}</span>
+    <span class="font-mono" style="margin-left:8px">{Due_Amount}</span>
+    <span class="font-mono" style="margin-left:8px">{Class}</span>
+    <span class="font-mono" style="margin-left:8px">{Course}</span>
+    <span class="font-mono" style="margin-left:8px">{Batch}</span>
+    <span class="font-mono" style="margin-left:8px">{Student_ID}</span>
+  </div>
+
+  {% if templates %}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px">
+    {% for t in templates %}
+    <div class="card" style="border-top:3px solid var(--accent)">
+      <div class="flex items-center justify-between" style="margin-bottom:10px">
+        <div style="font-weight:600;font-size:14px">{{ t.template_name }}</div>
+        <div class="flex gap-2">
+          <button class="btn btn-secondary btn-sm btn-icon" onclick="editTemplate({{ t.id }}, `{{ t.template_name }}`, `{{ t.message_body | replace('`','\\`') | replace('\n','\\n') }}`)">✏️</button>
+          <button class="btn btn-danger btn-sm btn-icon" onclick="deleteTemplate({{ t.id }}, '{{ t.template_name }}')">🗑</button>
+        </div>
+      </div>
+      <div style="background:var(--surface2);border-radius:8px;padding:12px;font-size:12px;white-space:pre-line;color:var(--text2);min-height:60px">{{ t.message_body }}</div>
+      <div class="text-xs text-muted" style="margin-top:8px">Created: {{ t.created_at[:10] }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty card">
+    <div class="empty-icon">📝</div>
+    <div class="empty-text">No templates yet. Create your first template above.</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">+ New Template</div>
+      <button class="modal-close" onclick="closeModal('addModal')">×</button>
+    </div>
+    <div class="form-group"><label class="form-label">Template Name</label><input type="text" id="addName" class="form-control" placeholder="e.g. Fee Reminder"></div>
+    <div class="form-group"><label class="form-label">Message Body</label><textarea id="addBody" class="form-control" rows="6" placeholder="Dear {Student_Name}, your fee..."></textarea></div>
+    <div class="flex gap-2" style="justify-content:flex-end">
+      <button class="btn btn-secondary" onclick="closeModal('addModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="addTemplate()">Save Template</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">✏️ Edit Template</div>
+      <button class="modal-close" onclick="closeModal('editModal')">×</button>
+    </div>
+    <input type="hidden" id="editId">
+    <div class="form-group"><label class="form-label">Template Name</label><input type="text" id="editName" class="form-control"></div>
+    <div class="form-group"><label class="form-label">Message Body</label><textarea id="editBody" class="form-control" rows="6"></textarea></div>
+    <div class="flex gap-2" style="justify-content:flex-end">
+      <button class="btn btn-secondary" onclick="closeModal('editModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTemplate()">Save Changes</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function addTemplate() {
+  const name = document.getElementById('addName').value.trim();
+  const body = document.getElementById('addBody').value.trim();
+  if(!name||!body){toast('Fill all fields','error');return;}
+  fetch('/templates/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,body})})
+    .then(r=>r.json()).then(d=>{if(d.success){toast('Template saved');setTimeout(()=>location.reload(),700);}});
+}
+function editTemplate(id, name, body) {
+  document.getElementById('editId').value   = id;
+  document.getElementById('editName').value = name;
+  document.getElementById('editBody').value = body.replace(/\\n/g,'\n');
+  openModal('editModal');
+}
+function saveTemplate() {
+  const id   = document.getElementById('editId').value;
+  const name = document.getElementById('editName').value.trim();
+  const body = document.getElementById('editBody').value.trim();
+  if(!name||!body){toast('Fill all fields','error');return;}
+  fetch(`/templates/edit/${id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,body})})
+    .then(r=>r.json()).then(d=>{if(d.success){toast('Template updated');closeModal('editModal');setTimeout(()=>location.reload(),700);}});
+}
+function deleteTemplate(id, name) {
+  if(!confirm(`Delete template "${name}"?`)) return;
+  fetch(`/templates/delete/${id}`,{method:'DELETE'}).then(r=>r.json()).then(d=>{if(d.success){toast('Deleted');setTimeout(()=>location.reload(),700);}});
+}
+</script>
+{% endblock %}

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <div class="topbar-title">WhatsApp Messaging</div>
+    <div class="topbar-sub">Send messages to students via WhatsApp Business API</div>
+  </div>
+</div>
+<div class="content">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+    <!-- LEFT: CONFIG -->
+    <div>
+      <!-- STEP 1: TEMPLATE -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title" style="margin-bottom:12px">① Select Template</div>
+        <div class="form-group" style="margin-bottom:0">
+          <select id="templateSelect" class="form-control" onchange="updatePreview()">
+            <option value="">— Choose a template —</option>
+            {% for t in templates %}
+            <option value="{{ t.id }}" data-body="{{ t.message_body }}">{{ t.template_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div id="templateBody" style="display:none;margin-top:10px;background:var(--surface2);border-radius:8px;padding:12px;font-size:13px;white-space:pre-line;color:var(--text2);border-left:3px solid var(--accent)"></div>
+        <a href="/templates" class="text-sm" style="color:var(--accent);display:block;margin-top:8px">+ Manage Templates</a>
+      </div>
+
+      <!-- STEP 2: FILTER -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title" style="margin-bottom:12px">② Select Recipients</div>
+        <div class="form-group">
+          <label class="form-label">Send To</label>
+          <select id="filterType" class="form-control" onchange="onFilterChange()">
+            <option value="all">📢 All Students</option>
+            <option value="defaulters">⏳ Fee Defaulters Only (Pending)</option>
+            <option value="class">🏫 By Class</option>
+            <option value="course">📚 By Course</option>
+            <option value="custom">✅ Custom Selection</option>
+          </select>
+        </div>
+        <div id="filterValueWrap" style="display:none" class="form-group">
+          <label class="form-label" id="filterValueLabel">Select Value</label>
+          <select id="filterValue" class="form-control">
+            <option value="">— Select —</option>
+          </select>
+        </div>
+        <div id="customWrap" style="display:none">
+          <label class="form-label">Select Students</label>
+          <input type="text" id="customSearch" class="form-control" placeholder="Search students..." oninput="filterCustomList()" style="margin-bottom:8px">
+          <div id="customList" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px"></div>
+          <div class="text-sm text-muted" style="margin-top:6px"><span id="customCount">0</span> selected</div>
+        </div>
+      </div>
+
+      <!-- STEP 3: SEND -->
+      <div class="flex gap-2">
+        <button class="btn btn-secondary" style="flex:1" onclick="previewMessages()">👁 Preview</button>
+        <button class="btn btn-primary" style="flex:1" onclick="sendMessages()" id="sendBtn">📨 Send Messages</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: PREVIEW -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Preview</div>
+          <span id="recipientCount" class="badge badge-blue">0 recipients</span>
+        </div>
+        <div id="previewContainer">
+          <div class="empty">
+            <div class="empty-icon">👁</div>
+            <div class="empty-text">Configure options and click Preview</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const classOptions = {{ classes | map(attribute=0) | list | tojson }};
+const courseOptions = {{ courses | map(attribute=0) | list | tojson }};
+let allStudents = [];
+let selectedIds = new Set();
+
+fetch('/messaging/students-list').then(r=>r.json()).then(d=>{ allStudents = d; });
+
+function onFilterChange() {
+  const ft = document.getElementById('filterType').value;
+  document.getElementById('filterValueWrap').style.display = (ft==='class'||ft==='course')?'block':'none';
+  document.getElementById('customWrap').style.display = ft==='custom'?'block':'none';
+  if(ft==='class') populateFilter(classOptions,'Class');
+  if(ft==='course') populateFilter(courseOptions,'Course');
+  if(ft==='custom') renderCustomList();
+}
+
+function populateFilter(opts, label) {
+  document.getElementById('filterValueLabel').textContent = `Select ${label}`;
+  const sel = document.getElementById('filterValue');
+  sel.innerHTML = '<option value="">— Select —</option>' + opts.map(o=>`<option>${o}</option>`).join('');
+}
+
+function renderCustomList(filter='') {
+  const list = document.getElementById('customList');
+  const fl = filter.toLowerCase();
+  list.innerHTML = allStudents.filter(s => !fl || s.name.toLowerCase().includes(fl))
+    .map(s=>`<label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px;transition:.1s" onmouseenter="this.style.background='var(--surface2)'" onmouseleave="this.style.background=''">
+      <input type="checkbox" value="${s.id}" ${selectedIds.has(s.id)?'checked':''} onchange="toggleId(${s.id}, this.checked)">
+      <span>${s.name}</span>
+      <span class="badge ${s.fee_status==='Paid'?'badge-green':'badge-yellow'}" style="margin-left:auto;font-size:10px">${s.fee_status}</span>
+    </label>`).join('');
+}
+function filterCustomList() { renderCustomList(document.getElementById('customSearch').value); }
+function toggleId(id, checked) {
+  checked ? selectedIds.add(id) : selectedIds.delete(id);
+  document.getElementById('customCount').textContent = selectedIds.size;
+}
+
+function updatePreview() {
+  const sel = document.getElementById('templateSelect');
+  const opt = sel.options[sel.selectedIndex];
+  const body = opt?.dataset.body || '';
+  const wrap = document.getElementById('templateBody');
+  wrap.style.display = body ? 'block' : 'none';
+  wrap.textContent = body;
+}
+
+function getPayload() {
+  return {
+    template_id: document.getElementById('templateSelect').value,
+    filter_type: document.getElementById('filterType').value,
+    filter_value: document.getElementById('filterValue').value,
+    custom_ids: [...selectedIds]
+  };
+}
+
+function previewMessages() {
+  const p = getPayload();
+  if(!p.template_id) { toast('Select a template first','error'); return; }
+  fetch('/messaging/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
+    .then(r=>r.json()).then(d=>{
+      document.getElementById('recipientCount').textContent = `${d.count} recipients`;
+      if(!d.previews||!d.previews.length){
+        document.getElementById('previewContainer').innerHTML='<div class="empty"><div class="empty-icon">👥</div><div class="empty-text">No students match this filter</div></div>';
+        return;
+      }
+      document.getElementById('previewContainer').innerHTML = d.previews.map(p=>`
+        <div style="background:var(--surface2);border-radius:10px;padding:14px;margin-bottom:10px;border-left:3px solid var(--accent)">
+          <div class="flex items-center justify-between" style="margin-bottom:8px">
+            <strong style="font-size:13px">${p.name}</strong>
+            <span class="font-mono text-xs text-muted">${p.mobile}</span>
+          </div>
+          <div style="font-size:12px;color:var(--text2);white-space:pre-line">${p.message}</div>
+        </div>`).join('') +
+        (d.count > 5 ? `<div class="text-sm text-muted" style="text-align:center;padding:8px">... and ${d.count-5} more</div>` : '');
+    });
+}
+
+function sendMessages() {
+  const p = getPayload();
+  if(!p.template_id) { toast('Select a template first','error'); return; }
+  if(!confirm(`Send messages to selected recipients?`)) return;
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true; btn.textContent = '⏳ Sending...';
+  fetch('/messaging/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
+    .then(r=>r.json()).then(d=>{
+      btn.disabled = false; btn.textContent = '📨 Send Messages';
+      toast(`✅ Sent: ${d.sent} | ❌ Failed: ${d.failed}`, d.failed===0?'success':'error');
+    }).catch(()=>{ btn.disabled=false; btn.textContent='📨 Send Messages'; toast('Send failed','error'); });
+}
+</script>
+{% endblock %}

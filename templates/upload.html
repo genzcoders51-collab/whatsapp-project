@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topbar">
+  <div>
+    <div class="topbar-title">Upload Excel</div>
+    <div class="topbar-sub">Import student records from Excel file</div>
+  </div>
+</div>
+<div class="content">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+
+    <!-- UPLOAD AREA -->
+    <div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">📁 Select Excel File</div></div>
+        <div id="dropZone" style="border:2px dashed var(--border);border-radius:10px;padding:40px;text-align:center;cursor:pointer;transition:.2s" onmouseenter="this.style.borderColor='var(--accent)'" onmouseleave="this.style.borderColor='var(--border)'">
+          <div style="font-size:40px;margin-bottom:12px">📊</div>
+          <div style="font-weight:600;margin-bottom:6px">Drop Excel file here</div>
+          <div class="text-muted text-sm">or click to browse</div>
+          <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+        </div>
+        <div id="fileInfo" style="display:none;margin-top:12px;background:var(--surface2);border-radius:8px;padding:12px;font-size:13px"></div>
+        <button class="btn btn-primary" style="margin-top:16px;width:100%" onclick="uploadFile()" id="uploadBtn" disabled>⬆ Upload & Import</button>
+        <div id="progressWrap" style="display:none;margin-top:12px">
+          <div style="background:var(--surface2);border-radius:4px;height:6px;overflow:hidden">
+            <div id="progressBar" style="height:100%;background:var(--accent);width:0%;transition:.3s"></div>
+          </div>
+          <div id="progressText" class="text-sm text-muted" style="margin-top:6px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INSTRUCTIONS -->
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><div class="card-title">📋 Required Excel Format</div></div>
+        <div style="overflow-x:auto">
+          <table style="font-size:12px">
+            <thead><tr>
+              <th>Column</th><th>Example</th><th>Rules</th>
+            </tr></thead>
+            <tbody>
+              <tr><td>Student ID</td><td class="font-mono">1001</td><td>Unique</td></tr>
+              <tr><td>Student Name</td><td>Ali Khan</td><td>Required</td></tr>
+              <tr><td>Mobile</td><td class="font-mono">923001234567</td><td>92XXXXXXXXXX</td></tr>
+              <tr><td>Class</td><td>Class 9</td><td>Any value</td></tr>
+              <tr><td>Course</td><td>CIT</td><td>Any value</td></tr>
+              <tr><td>Batch</td><td>Morning</td><td>Any value</td></tr>
+              <tr><td>Fee Status</td><td>Pending</td><td>Paid / Pending</td></tr>
+              <tr><td>Due Amount</td><td class="font-mono">5000</td><td>Number</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title" style="margin-bottom:12px">⚠️ Important Notes</div>
+        <div class="text-sm" style="display:flex;flex-direction:column;gap:8px;color:var(--text2)">
+          <div>• Mobile must start with <span class="font-mono" style="color:var(--accent)">92</span> followed by 10 digits</div>
+          <div>• Fee Status must be exactly <span style="color:var(--accent)">Paid</span> or <span style="color:var(--yellow)">Pending</span></div>
+          <div>• Duplicate Student IDs will be <strong>updated</strong>, not duplicated</div>
+          <div>• Maximum file size: 16MB</div>
+          <div>• Both .xlsx and .xls supported</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="resultCard" style="display:none;margin-top:20px" class="card">
+    <div class="card-title" style="margin-bottom:12px" id="resultTitle"></div>
+    <div id="resultBody"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const uploadBtn = document.getElementById('uploadBtn');
+let selectedFile = null;
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.style.borderColor = 'var(--accent)'; });
+dropZone.addEventListener('dragleave', () => dropZone.style.borderColor = 'var(--border)');
+dropZone.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if(f) setFile(f); });
+fileInput.addEventListener('change', e => { if(e.target.files[0]) setFile(e.target.files[0]); });
+
+function setFile(f) {
+  selectedFile = f;
+  document.getElementById('fileInfo').style.display = 'block';
+  document.getElementById('fileInfo').innerHTML = `📊 <strong>${f.name}</strong> — ${(f.size/1024).toFixed(1)} KB`;
+  uploadBtn.disabled = false;
+}
+
+function uploadFile() {
+  if (!selectedFile) return;
+  const fd = new FormData();
+  fd.append('file', selectedFile);
+  document.getElementById('progressWrap').style.display = 'block';
+  document.getElementById('progressBar').style.width = '30%';
+  document.getElementById('progressText').textContent = 'Uploading...';
+  uploadBtn.disabled = true;
+  fetch('/upload', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('progressBar').style.width = '100%';
+      document.getElementById('progressText').textContent = 'Done!';
+      const rc = document.getElementById('resultCard');
+      rc.style.display = 'block';
+      rc.style.borderColor = data.success ? 'var(--accent)' : 'var(--red)';
+      document.getElementById('resultTitle').innerHTML = data.success
+        ? `✅ ${data.message}` : `❌ ${data.message}`;
+      if(data.errors && data.errors.length) {
+        document.getElementById('resultBody').innerHTML =
+          '<div class="text-sm text-muted" style="margin-top:8px"><strong>Errors:</strong><br>' +
+          data.errors.map(e=>`• ${e}`).join('<br>') + '</div>';
+      }
+      uploadBtn.disabled = false;
+      if(data.success) toast(data.message, 'success');
+      else toast(data.message, 'error');
+    }).catch(() => { toast('Upload failed', 'error'); uploadBtn.disabled = false; });
+}
+</script>
+{% endblock %}
